@@ -26,10 +26,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      - run: npm install
+      - name: Install dependencies
+        run: npm ci
 
-      - run: npm run build
+      - name: Build site
+        run: npm run build
 
       - name: Copy 404.html for SPA routing
         run: cp dist/index.html dist/404.html
