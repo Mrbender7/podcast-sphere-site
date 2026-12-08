@@ -19,7 +19,6 @@ import { UserGuideModal } from "@/components/UserGuideModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { isCorsRelayEnabled, setCorsRelayEnabled } from "@/services/PodcastService";
 import { useState, useRef } from "react";
 import {
   AlertDialog,
@@ -73,7 +72,6 @@ interface SettingsPageProps {
 
 export function SettingsPage({ onReopenWelcome, onResetApp }: SettingsPageProps) {
   const { language, setLanguage, t } = useTranslation();
-  const [relayOn, setRelayOn] = useState(isCorsRelayEnabled);
   const { isActive, formattedTime, startTimer, cancelTimer } = useSleepTimer();
   const { subscriptions, importSubscriptions } = useFavoritesContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -261,15 +259,6 @@ export function SettingsPage({ onReopenWelcome, onResetApp }: SettingsPageProps)
             <p className="text-xs text-muted-foreground leading-relaxed pl-6">{t("settings.dataDisclaimerDesc")}</p>
           </div>
 
-          {/* Relais CORS de secours */}
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <ShieldCheck className="w-4 h-4 text-muted-foreground shrink-0" />
-              <label htmlFor="cors-relay" className="text-xs font-semibold text-foreground flex-1">{t("settings.corsRelay")}</label>
-              <Switch id="cors-relay" checked={relayOn} onCheckedChange={(v) => { setRelayOn(v); setCorsRelayEnabled(v); }} />
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed pl-6">{t("settings.corsRelayDesc")}</p>
-          </div>
 
           {/* radiosphere.be */}
           <div>

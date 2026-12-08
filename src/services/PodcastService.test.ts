@@ -68,8 +68,7 @@ describe("public iTunes catalogue", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(localStorage.length).toBe(0);
   });
-  it("reports the failed RSS source when the relay is off", async () => {
-    localStorage.setItem("podcastsphere_cors_relay", "off");
+  it("reports the failed RSS source when the direct fetch is blocked", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetchMock);
     const service = await import("./PodcastService");
@@ -95,39 +94,12 @@ describe("public iTunes catalogue", () => {
   });
 });
 
-describe("public feed CORS relay", () => {
-  const ok = (body: string) => new Response(body, { status: 200 });
-  const rssBody = "<?xml version=\"1.0\"?><rss><channel></channel></rss>";
-  beforeEach(() => localStorage.removeItem("podcastsphere_cors_relay"));
-
-  it("uses the relay only after the direct fetch fails", async () => {
+describe("public feed fetching", () => {
+  it("never calls a third-party relay when the direct fetch fails", async () => {
     const { fetchPublicFeedXml } = await import("@/services/PodcastService");
-    const calls: string[] = [];
-    const fetcher = async (u: string) => { calls.push(u); if (calls.length === 1) throw new TypeError("CORS"); return ok(rssBody); };
-    await expect(fetchPublicFeedXml("https://feeds.acast.com/x", false, fetcher)).resolves.toBe(rssBody);
-    expect(calls[0]).toBe("https://feeds.acast.com/x");
-    expect(calls[1]).toContain("allorigins");
-  });
-
-  it("never relays a private feed", async () => {
-    const { fetchPublicFeedXml } = await import("@/services/PodcastService");
-    const calls: string[] = [];
-    const fetcher = async (u: string) => { calls.push(u); throw new TypeError("CORS"); };
-    await expect(fetchPublicFeedXml("https://host/feed", true, fetcher)).rejects.toThrow();
-    expect(calls).toEqual(["https://host/feed"]);
-  });
-
-  it("never relays a URL carrying a token", async () => {
-    const { canUseRelay } = await import("@/services/PodcastService");
-    expect(canUseRelay("https://host/feed?token=abc", false)).toBe(false);
-  });
-
-  it("does not relay when the setting is off", async () => {
-    const { fetchPublicFeedXml, setCorsRelayEnabled } = await import("@/services/PodcastService");
-    setCorsRelayEnabled(false);
     const calls: string[] = [];
     const fetcher = async (u: string) => { calls.push(u); throw new TypeError("CORS"); };
     await expect(fetchPublicFeedXml("https://feeds.acast.com/x", false, fetcher)).rejects.toThrow();
-    expect(calls).toHaveLength(1);
+    expect(calls).toEqual(["https://feeds.acast.com/x"]);
   });
 });
