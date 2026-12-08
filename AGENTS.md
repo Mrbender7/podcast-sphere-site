@@ -1,5 +1,6 @@
 # Catalogue architecture
 - Keep catalogue requests in PodcastService using browser-only JSONP for search/lookup and direct Apple chart fetches; static hosting needs no server or credentials.
+- Public RSS is fetched directly first; public CORS relays are a user-toggleable fallback for public, credential-free feeds only (GitHub Pages has no server). Private feeds never use a relay.
 - Register saved podcasts before resolving their episodes and retain their existing IDs; local subscriptions must continue resolving by their RSS URL across catalogue changes.
 - Reuse the existing RSS parser without saving public feeds in the private-feed cache; private URLs must never be sent to a catalogue service.
 - Treat absent catalogue language as unknown, not as the storefront language; unknown metadata must not hide all search results.

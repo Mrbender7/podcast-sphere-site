@@ -52,6 +52,46 @@ async function fetchDirect(url: string): Promise<Response> {
   } finally { clearTimeout(timer); }
 }
 
+export const CORS_RELAY_KEY = "podcastsphere_cors_relay";
+const CORS_RELAYS = [
+  (u: string) => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  (u: string) => `https://corsproxy.io/?url=${encodeURIComponent(u)}`,
+  (u: string) => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+];
+const SECRET_PARAM = /[?&](token|key|auth|secret|password|sig|signature|apikey|access_token)=/i;
+
+export function isCorsRelayEnabled(): boolean {
+  try { return typeof localStorage === "undefined" || localStorage.getItem(CORS_RELAY_KEY) !== "off"; }
+  catch { return true; }
+}
+export function setCorsRelayEnabled(enabled: boolean) {
+  try { localStorage.setItem(CORS_RELAY_KEY, enabled ? "on" : "off"); } catch { /* ignore */ }
+}
+/** A feed may go through a public relay only if it is public, has no credentials, and the user allows it. */
+export function canUseRelay(url: string, isPrivate?: boolean): boolean {
+  if (isPrivate || !isCorsRelayEnabled()) return false;
+  try { const u = new URL(url); return !u.username && !u.password && !SECRET_PARAM.test(u.search); }
+  catch { return false; }
+}
+const looksLikeRss = (xml: string) => /<(rss|feed|rdf:RDF)[\s>]/i.test(xml.slice(0, 2000));
+
+/** Direct fetch first; public CORS relays only as fallback for public feeds. */
+export async function fetchPublicFeedXml(url: string, isPrivate?: boolean, fetcher = fetchDirect): Promise<string> {
+  try {
+    const response = await fetcher(url);
+    if (response.ok) return await response.text();
+    if (!canUseRelay(url, isPrivate)) throw new Error(`HTTP ${response.status}`);
+  } catch (error) { if (!canUseRelay(url, isPrivate)) throw error; }
+  for (const relay of CORS_RELAYS) {
+    try {
+      const response = await fetcher(relay(url));
+      const xml = response.ok ? await response.text() : "";
+      if (looksLikeRss(xml)) return xml;
+    } catch { /* try next relay */ }
+  }
+  throw new Error("relay failed");
+}
+
 function jsonp<T>(path: string, params: Record<string, string>): Promise<T> {
   if (typeof document === "undefined") return Promise.reject(new PodcastSourceError("catalogue.unavailable", "iTunes"));
   return new Promise((resolve, reject) => {
@@ -177,9 +217,7 @@ async function loadPublicFeed(feedId: number): Promise<{ episodes: Episode[]; po
   if (!podcast || !feedUrl) throw new PodcastSourceError("catalogue.feedMissing", "iTunes");
   let xml: string;
   try {
-    const response = await fetchDirect(feedUrl);
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    xml = await response.text();
+    xml = await fetchPublicFeedXml(feedUrl, podcast.isPrivate);
   } catch { throw new PodcastSourceError("catalogue.rssUnavailable", new URL(feedUrl).hostname); }
   let parsed: ReturnType<typeof parseRssXml>;
   try { parsed = parseRssXml(xml, feedUrl); }
