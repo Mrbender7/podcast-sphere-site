@@ -68,14 +68,15 @@ describe("public iTunes catalogue", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(localStorage.length).toBe(0);
   });
-  it("reports the failed RSS source when the direct fetch is blocked", async () => {
+  it("reports the original RSS source when both direct and relay fetches are blocked", async () => {
     const fetchMock = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     vi.stubGlobal("fetch", fetchMock);
     const service = await import("./PodcastService");
     service.registerPodcast(podcast(987));
     await expect(service.getEpisodesByFeedId(987)).rejects.toMatchObject({ translationKey: "catalogue.rssUnavailable", source: "publisher.example" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0][0]).toBe("https://publisher.example/feed.xml");
+    expect(fetchMock.mock.calls[1][0]).toBe("https://radiosphere-proxy.mrbender7.workers.dev/?url=https%3A%2F%2Fpublisher.example%2Ffeed.xml");
   });
   it("never submits a private feed ID to Apple", async () => {
     const service = await import("./PodcastService");
@@ -95,11 +96,42 @@ describe("public iTunes catalogue", () => {
 });
 
 describe("public feed fetching", () => {
-  it("never calls a third-party relay when the direct fetch fails", async () => {
+  it("uses the RadioSphere relay only after the direct fetch fails", async () => {
     const { fetchPublicFeedXml } = await import("@/services/PodcastService");
     const calls: string[] = [];
-    const fetcher = async (u: string) => { calls.push(u); throw new TypeError("CORS"); };
-    await expect(fetchPublicFeedXml("https://feeds.acast.com/x", false, fetcher)).rejects.toThrow();
-    expect(calls).toEqual(["https://feeds.acast.com/x"]);
+    const fetcher = async (url: string) => {
+      calls.push(url);
+      if (calls.length === 1) throw new TypeError("CORS");
+      return new Response(rss);
+    };
+    await expect(fetchPublicFeedXml("https://feeds.acast.com/public/shows/example", false, fetcher)).resolves.toBe(rss);
+    expect(calls).toEqual([
+      "https://feeds.acast.com/public/shows/example",
+      "https://radiosphere-proxy.mrbender7.workers.dev/?url=https%3A%2F%2Ffeeds.acast.com%2Fpublic%2Fshows%2Fexample",
+    ]);
   });
+  it("does not call the relay when the direct fetch succeeds", async () => {
+    const { fetchPublicFeedXml } = await import("@/services/PodcastService");
+    const fetcher = vi.fn().mockResolvedValue(new Response(rss));
+    await expect(fetchPublicFeedXml("https://publisher.example/feed.xml", false, fetcher)).resolves.toBe(rss);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher).toHaveBeenCalledWith("https://publisher.example/feed.xml");
+  });
+  it("never relays a private feed", async () => {
+    const { fetchPublicFeedXml } = await import("@/services/PodcastService");
+    const fetcher = vi.fn().mockRejectedValue(new TypeError("CORS"));
+    await expect(fetchPublicFeedXml("https://publisher.example/private.xml", true, fetcher)).rejects.toThrow("CORS");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+  });
+  it.each(["token", "key", "auth", "secret", "password", "sig", "signature", "apikey", "access_token"])(
+    "never relays a feed whose URL contains a %s credential",
+    async (parameter) => {
+      const { fetchPublicFeedXml } = await import("@/services/PodcastService");
+      const fetcher = vi.fn().mockRejectedValue(new TypeError("CORS"));
+      const url = `https://publisher.example/feed.xml?${parameter}=confidential`;
+      await expect(fetchPublicFeedXml(url, false, fetcher)).rejects.toThrow("CORS");
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect(fetcher).toHaveBeenCalledWith(url);
+    },
+  );
 });

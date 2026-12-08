@@ -2,6 +2,7 @@ import { Podcast, Episode } from "@/types/podcast";
 import { parseRssXml, getCachedPrivateFeed } from "@/services/PrivateFeedService";
 
 const ITUNES_URL = "https://itunes.apple.com";
+const FEED_RELAY_URL = "https://radiosphere-proxy.mrbender7.workers.dev/";
 const REQUEST_TIMEOUT = 20000;
 const CACHE_TTL = 5 * 60 * 1000;
 const feedRegistry = new Map<number, Podcast>();
@@ -52,11 +53,31 @@ async function fetchDirect(url: string): Promise<Response> {
   } finally { clearTimeout(timer); }
 }
 
-/** Direct fetch only: no third-party relay ever sees a feed address. */
-export async function fetchPublicFeedXml(url: string, _isPrivate?: boolean, fetcher = fetchDirect): Promise<string> {
-  const response = await fetcher(url);
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return await response.text();
+function canRelayFeed(url: string, isPrivate: boolean): boolean {
+  if (isPrivate) return false;
+  try {
+    const parsed = new URL(url);
+    if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password) return false;
+    const sensitiveParameter = /^(token|key|auth|secret|password|sig|signature|apikey|access_token)$/i;
+    return ![...parsed.searchParams.keys()].some((key) => sensitiveParameter.test(key));
+  } catch {
+    return false;
+  }
+}
+
+/** Try the publisher first, then RadioSphere's own relay for eligible public feeds. */
+export async function fetchPublicFeedXml(url: string, isPrivate = false, fetcher = fetchDirect): Promise<string> {
+  try {
+    const response = await fetcher(url);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.text();
+  } catch (directError) {
+    if (!canRelayFeed(url, isPrivate)) throw directError;
+    const relayUrl = `${FEED_RELAY_URL}?${new URLSearchParams({ url })}`;
+    const response = await fetcher(relayUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return await response.text();
+  }
 }
 
 function jsonp<T>(path: string, params: Record<string, string>): Promise<T> {
