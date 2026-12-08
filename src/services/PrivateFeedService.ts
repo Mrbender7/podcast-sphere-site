@@ -13,7 +13,7 @@ export interface PrivateFeedData {
 
 /**
  * Generates a stable negative ID from a feed URL so it never collides
- * with positive Podcast Index IDs.
+ * with positive public catalogue IDs.
  */
 function hashUrlToId(url: string): number {
   let h = 0;
@@ -21,7 +21,7 @@ function hashUrlToId(url: string): number {
     h = (h << 5) - h + url.charCodeAt(i);
     h |= 0;
   }
-  // negative range to avoid collisions with Podcast Index ids (positive)
+  // negative range to avoid collisions with public catalogue IDs (positive)
   return h < 0 ? h : -Math.abs(h);
 }
 

@@ -1,5 +1,5 @@
 import { Episode, Podcast } from "@/types/podcast";
-import { getEpisodesByFeedId } from "@/services/PodcastService";
+import { getEpisodesByFeedId, registerPodcast } from "@/services/PodcastService";
 
 const NEW_EPISODES_KEY = "ps_new_episodes";
 const LAST_SYNC_KEY = "ps_last_sync_time";
@@ -58,6 +58,7 @@ export const NewEpisodesService = {
       const batch = subscribedFeeds.slice(i, i + BATCH_SIZE);
       const results = await Promise.allSettled(
         batch.map(async (feed) => {
+          registerPodcast(feed);
           const { episodes } = await getEpisodesByFeedId(feed.id, 5);
           return episodes.filter((ep) => {
             if (lastSyncTime === 0) return true;

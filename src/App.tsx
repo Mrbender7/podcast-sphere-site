@@ -18,7 +18,7 @@ const Layout = ({ children }: { children: React.ReactNode }) => (
         <TooltipProvider>
           <Helmet>
             <title>Podcast Sphere — Podcasts du monde entier</title>
-            <meta name="description" content="Découvrez et écoutez des milliers de podcasts du monde entier sur Podcast Sphere. Propulsé par Podcast Index." />
+            <meta name="description" content="Découvrez et écoutez des milliers de podcasts du monde entier sur Podcast Sphere." />
           </Helmet>
           <Toaster />
           <Sonner />

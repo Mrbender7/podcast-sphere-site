@@ -237,7 +237,7 @@ export function SettingsPage({ onReopenWelcome, onResetApp }: SettingsPageProps)
       {/* User Guide */}
       <UserGuideModal onReopenWelcome={onReopenWelcome} />
 
-      {/* About — groups data usage, local data, podcast index credits, radiosphere */}
+      {/* About — groups data usage, local data, radiosphere */}
       <CollapsibleSection icon={Info} title="À propos">
         <div className="space-y-4">
           {/* Utilisation des données */}
@@ -256,29 +256,6 @@ export function SettingsPage({ onReopenWelcome, onResetApp }: SettingsPageProps)
               <h4 className="text-xs font-semibold text-foreground">{t("settings.dataDisclaimer")}</h4>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed pl-6">{t("settings.dataDisclaimerDesc")}</p>
-          </div>
-
-          {/* Propulsé par Podcast Index */}
-          <div>
-            <div className="flex items-center gap-2 mb-1.5">
-              <Heart className="w-4 h-4 text-pink-500 shrink-0" />
-              <h4 className="text-xs font-semibold text-foreground">{t("settings.podcastIndexTitle")}</h4>
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed pl-6 mb-2">{t("settings.podcastIndexDesc")}</p>
-            <div className="flex flex-col gap-1.5 pl-6">
-              <a href="https://podcastindex.org/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                <ExternalLink className="w-3 h-3" /> podcastindex.org
-              </a>
-              <a href="https://podcastindex-org.github.io/docs-api/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                <ExternalLink className="w-3 h-3" /> API Documentation
-              </a>
-              <a href="https://github.com/Podcastindex-org" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                <ExternalLink className="w-3 h-3" /> GitHub
-              </a>
-              <a href="https://podcastindex.social/" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 text-xs text-primary hover:underline">
-                <ExternalLink className="w-3 h-3" /> Mastodon / Social
-              </a>
-            </div>
           </div>
 
           {/* radiosphere.be */}

@@ -12,10 +12,6 @@ export function Footer() {
           <ShieldCheck className="w-3 h-3" />
           {t("settings.privacyPolicy")}
         </a>
-        <a href="https://podcastindex.org/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-primary transition-colors">
-          <ExternalLink className="w-3 h-3" />
-          Podcast Index
-        </a>
         <a href="mailto:info@radiosphere.be" className="inline-flex items-center gap-1 hover:text-primary transition-colors">
           <Mail className="w-3 h-3" />
           info@radiosphere.be

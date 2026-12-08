@@ -122,7 +122,7 @@ export function SearchPage({ initialCategory }: SearchPageProps) {
     let filtered = results;
 
     if (selectedLangs.length > 0) {
-      filtered = filtered.filter(p => selectedLangs.includes(p.language));
+      filtered = filtered.filter(p => !p.language || selectedLangs.includes(p.language));
     }
 
     if (selectedCats.length > 0) {
@@ -273,7 +273,7 @@ export function SearchPage({ initialCategory }: SearchPageProps) {
       {isLoading && <SearchResultsSkeleton />}
 
       {isError && (
-        <p className="text-sm text-destructive text-center py-12">{t("search.networkError")}</p>
+        <p className="text-sm text-destructive text-center py-12">{t("catalogue.unavailable")}</p>
       )}
 
       {filteredResults && filteredResults.length > 0 && (

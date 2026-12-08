@@ -1,132 +1,222 @@
 import { Podcast, Episode } from "@/types/podcast";
+import { parseRssXml, getCachedPrivateFeed } from "@/services/PrivateFeedService";
 
-// ============================================================
-// 🔐 PODCAST INDEX API CREDENTIALS
-// Obfuscated with simple encoding to prevent casual extraction.
-// ============================================================
+const ITUNES_URL = "https://itunes.apple.com";
+const REQUEST_TIMEOUT = 20000;
+const CACHE_TTL = 5 * 60 * 1000;
+const feedRegistry = new Map<number, Podcast>();
+const episodeCache = new Map<number, { episodes: Episode[]; podcast: Podcast; fetchedAt: number }>();
+const pendingFeeds = new Map<number, Promise<{ episodes: Episode[]; podcast: Podcast }>>();
+let callbackSequence = 0;
 
-// On native (Capacitor), requests go directly without CORS issues.
-// In browser dev/preview, we route through Vite's proxy to avoid CORS.
-const BASE_URL = "https://api.podcastindex.org/api/1.0";
-
-// Simple decode function
-function _d(s: string): string {
-  return atob(s);
+export class PodcastSourceError extends Error {
+  constructor(public readonly translationKey: string, public readonly source: string) {
+    super(`${translationKey}: ${source}`);
+    this.name = "PodcastSourceError";
+  }
 }
 
-// Encoded credentials (Base64)
-const _k = "RUdDSkRGTjRSRkJQUllMUE1QTlQ=";
-const _s = "OSNiTWVUeTl2cWREUWY1aGhVTjc0VnJmVmdkY0toU1JHXmprU3Zycw==";
+interface ITunesPodcast {
+  collectionId?: number;
+  trackId?: number;
+  collectionName?: string;
+  trackName?: string;
+  artistName?: string;
+  artworkUrl600?: string;
+  artworkUrl100?: string;
+  feedUrl?: string;
+  genres?: string[];
+  releaseDate?: string;
+  language?: string;
+}
+interface ITunesResponse { results?: ITunesPodcast[] }
+interface ChartEntry {
+  id?: { attributes?: { "im:id"?: string } };
+  "im:name"?: { label?: string };
+  "im:artist"?: { label?: string };
+  "im:image"?: { label?: string }[];
+  summary?: { label?: string };
+  category?: { attributes?: { label?: string } };
+}
 
-const API_KEY = _d(_k);
-const API_SECRET = _d(_s);
+async function fetchDirect(url: string): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
+  try {
+    const response = await fetch(url, {
+      signal: controller.signal, credentials: "omit", referrerPolicy: "no-referrer",
+    });
+    // Read the body while the timeout remains active, including on older WebViews.
+    const body = await response.text();
+    return new Response(body, { status: response.status, statusText: response.statusText });
+  } finally { clearTimeout(timer); }
+}
 
-/**
- * Generate the authentication headers required by the Podcast Index API.
- * Uses native Web Crypto API to compute SHA-1 hash of (apiKey + apiSecret + timestamp).
- */
-async function generateAuthHeaders(): Promise<Record<string, string>> {
-  const ts = Math.floor(Date.now() / 1000);
-  const data = API_KEY + API_SECRET + String(ts);
-  const encoded = new TextEncoder().encode(data);
-  const hashBuffer = await crypto.subtle.digest("SHA-1", encoded);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  const hashHex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+function jsonp<T>(path: string, params: Record<string, string>): Promise<T> {
+  if (typeof document === "undefined") return Promise.reject(new PodcastSourceError("catalogue.unavailable", "iTunes"));
+  return new Promise((resolve, reject) => {
+    const callback = `jsonpCallback${Date.now()}${++callbackSequence}`;
+    const callbacks = window as unknown as Record<string, unknown>;
+    const script = document.createElement("script");
+    const cleanup = () => {
+      clearTimeout(timeout);
+      script.remove();
+      delete callbacks[callback];
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new PodcastSourceError("catalogue.unavailable", "iTunes"));
+    }, REQUEST_TIMEOUT);
+    callbacks[callback] = (data: T) => { cleanup(); resolve(data); };
+    script.onerror = () => {
+      cleanup();
+      reject(new PodcastSourceError("catalogue.unavailable", "iTunes"));
+    };
+    script.src = `${ITUNES_URL}${path}?${new URLSearchParams({ ...params, callback })}`;
+    script.async = true;
+    script.referrerPolicy = "no-referrer";
+    document.head.appendChild(script);
+  });
+}
 
-  return {
-    "X-Auth-Date": String(ts),
-    "X-Auth-Key": API_KEY,
-    Authorization: hashHex,
-    "User-Agent": "PodcastSphere/1.0",
+function httpUrl(value?: string): string {
+  if (!value) return "";
+  try { const url = new URL(value); return ["https:", "http:"].includes(url.protocol) ? url.href : ""; } catch { return ""; }
+}
+
+// Keep feeds on the device, including saved subscriptions with legacy IDs.
+export function registerPodcast(podcast: Podcast): void {
+  if (podcast.id > 0 && !podcast.isPrivate && httpUrl(podcast.feedUrl || podcast.url)) {
+    feedRegistry.set(podcast.id, podcast);
+  }
+}
+
+function normalizePodcast(raw: ITunesPodcast): Podcast {
+  const date = Date.parse(raw.releaseDate || "");
+  const podcast: Podcast = {
+    id: raw.collectionId || raw.trackId || 0,
+    title: raw.collectionName || raw.trackName || "Untitled",
+    author: raw.artistName || "",
+    image: raw.artworkUrl600 || raw.artworkUrl100 || "",
+    description: "",
+    url: httpUrl(raw.feedUrl),
+    feedUrl: httpUrl(raw.feedUrl),
+    categories: (raw.genres || []).filter((genre) => genre !== "Podcasts"),
+    lastEpisodeDate: Number.isNaN(date) ? 0 : Math.floor(date / 1000),
+    // Apple does not provide a reliable language. Never equate storefront with language.
+    language: (raw.language || "").split(/[-_]/)[0].toLowerCase(),
   };
+  registerPodcast(podcast);
+  return podcast;
 }
 
-async function apiFetch<T>(path: string, params?: Record<string, string>): Promise<T> {
-  const headers = await generateAuthHeaders();
-  const query = params ? "?" + new URLSearchParams(params).toString() : "";
-  const url = `${BASE_URL}${path}${query}`;
-
-  const res = await fetch(url, { headers });
-  if (!res.ok) throw new Error(`Podcast Index API error: ${res.status}`);
-  return res.json();
-}
-
-function normalizePodcast(raw: any): Podcast {
-  const categories = raw.categories
-    ? Object.values(raw.categories as Record<string, string>).filter(Boolean)
-    : [];
-  return {
-    id: raw.id || raw.feedId || 0,
-    title: raw.title || "Unknown",
-    author: raw.author || raw.ownerName || "",
-    image: raw.image || raw.artwork || "",
-    description: raw.description || "",
-    url: raw.url || raw.originalUrl || "",
-    categories: categories as string[],
-    lastEpisodeDate: raw.newestItemPublishTime || raw.newestItemPubdate || raw.lastUpdateTime || 0,
-    language: (raw.language || "").split("-")[0].toLowerCase(),
-    link: raw.link || "",
-  };
-}
-
-function normalizeEpisode(raw: any, feedMeta?: { title?: string; author?: string; image?: string }): Episode {
-  return {
-    id: raw.id || 0,
-    title: raw.title || "Untitled",
-    description: raw.description || "",
-    datePublished: raw.datePublished || 0,
-    duration: raw.duration || 0,
-    enclosureUrl: raw.enclosureUrl || "",
-    enclosureType: raw.enclosureType || "audio/mpeg",
-    image: raw.image || raw.feedImage || feedMeta?.image || "",
-    feedId: raw.feedId || 0,
-    feedTitle: raw.feedTitle || feedMeta?.title || "",
-    feedAuthor: raw.feedAuthor || feedMeta?.author || "",
-    feedImage: raw.feedImage || feedMeta?.image || "",
-  };
+function resultPodcasts(data: ITunesResponse): Podcast[] {
+  return (data.results || []).filter((raw) => raw.collectionId || raw.trackId).map(normalizePodcast);
 }
 
 export async function searchPodcasts(term: string, max = 20): Promise<Podcast[]> {
-  const data = await apiFetch<any>("/search/byterm", { q: term, max: String(max) });
-  return (data.feeds || []).map(normalizePodcast);
+  if (!term.trim()) return [];
+  return resultPodcasts(await jsonp<ITunesResponse>("/search", {
+    term: term.trim(), media: "podcast", entity: "podcast", limit: String(Math.min(200, Math.max(1, max))),
+  }));
 }
 
+const COUNTRIES: Record<string, string> = {
+  fr: "fr", en: "us", es: "es", de: "de", ja: "jp", it: "it", nl: "nl", pt: "pt",
+  pl: "pl", zh: "cn", tr: "tr", ru: "ru", id: "id", ar: "sa",
+};
+
 export async function getTrendingPodcasts(max = 20, lang?: string): Promise<Podcast[]> {
-  const params: Record<string, string> = { max: String(max) };
-  if (lang) {
-    params.lang = lang;
-  }
-  const data = await apiFetch<any>("/podcasts/trending", params);
-  return (data.feeds || []).map(normalizePodcast);
+  const country = COUNTRIES[(lang || "en").split(/[-_]/)[0]] || "us";
+  const limit = Math.min(100, Math.max(1, max));
+  let entries: ChartEntry[];
+  try {
+    const response = await fetchDirect(`${ITUNES_URL}/${country}/rss/toppodcasts/limit=${limit}/json`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json() as { feed?: { entry?: ChartEntry[] } };
+    entries = data.feed?.entry || [];
+  } catch { throw new PodcastSourceError("catalogue.unavailable", "iTunes"); }
+  const ids = entries.map((entry) => entry.id?.attributes?.["im:id"]).filter((id): id is string => Boolean(id));
+  if (!ids.length) return [];
+  // One batched lookup resolves feed URLs while preserving the chart's rank order.
+  const podcasts = resultPodcasts(await jsonp<ITunesResponse>("/lookup", { id: ids.join(","), entity: "podcast", country }));
+  const byId = new Map(podcasts.map((podcast) => [String(podcast.id), podcast]));
+  return entries.flatMap((entry) => {
+    const podcast = byId.get(entry.id?.attributes?.["im:id"] || "");
+    if (!podcast) return [];
+    podcast.description = entry.summary?.label || "";
+    if (!podcast.categories.length && entry.category?.attributes?.label) podcast.categories = [entry.category.attributes.label];
+    return [podcast];
+  });
 }
 
 export async function getPodcastById(feedId: number): Promise<Podcast | null> {
-  const data = await apiFetch<any>("/podcasts/byfeedid", { id: String(feedId) });
-  if (data.feed) return normalizePodcast(data.feed);
-  return null;
+  if (feedId < 0) return getCachedPrivateFeed(feedId)?.podcast || null;
+  const registered = feedRegistry.get(feedId);
+  if (registered) return registered;
+  const data = await jsonp<ITunesResponse>("/lookup", { id: String(feedId), entity: "podcast" });
+  return resultPodcasts(data).find((podcast) => podcast.id === feedId) || null;
 }
 
 export interface EpisodePage {
   episodes: Episode[];
   hasMore: boolean;
+  podcast?: Podcast;
+}
+
+// Feed + enclosure keeps episode IDs stable even when the RSS item order changes.
+function episodeId(feedId: number, enclosure: string, fallback: number): number {
+  let hash = 2166136261;
+  for (const char of `${feedId}:${enclosure || fallback}`) hash = Math.imul(hash ^ char.charCodeAt(0), 16777619);
+  return hash >>> 0;
+}
+
+async function loadPublicFeed(feedId: number): Promise<{ episodes: Episode[]; podcast: Podcast }> {
+  const podcast = await getPodcastById(feedId);
+  const feedUrl = httpUrl(podcast?.feedUrl || podcast?.url);
+  if (!podcast || !feedUrl) throw new PodcastSourceError("catalogue.feedMissing", "iTunes");
+  let xml: string;
+  try {
+    const response = await fetchDirect(feedUrl);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    xml = await response.text();
+  } catch { throw new PodcastSourceError("catalogue.rssUnavailable", new URL(feedUrl).hostname); }
+  let parsed: ReturnType<typeof parseRssXml>;
+  try { parsed = parseRssXml(xml, feedUrl); }
+  catch { throw new PodcastSourceError("catalogue.rssInvalid", new URL(feedUrl).hostname); }
+  const enriched: Podcast = {
+    ...podcast, description: parsed.podcast.description || podcast.description,
+    link: httpUrl(parsed.podcast.link), language: parsed.podcast.language || podcast.language,
+    lastEpisodeDate: parsed.podcast.lastEpisodeDate,
+  };
+  registerPodcast(enriched);
+  const episodes = parsed.episodes.filter((episode) => httpUrl(episode.enclosureUrl)).map((episode) => ({
+    ...episode, id: episodeId(feedId, episode.enclosureUrl, episode.id), feedId,
+    feedTitle: parsed.podcast.title || podcast.title, feedAuthor: parsed.podcast.author || podcast.author,
+    image: episode.image || podcast.image, feedImage: parsed.podcast.image || podcast.image,
+  })).sort((a, b) => b.datePublished - a.datePublished);
+  episodeCache.set(feedId, { episodes, podcast: enriched, fetchedAt: Date.now() });
+  return { episodes, podcast: enriched };
 }
 
 export async function getEpisodesByFeedId(feedId: number, max = 1000, before?: number): Promise<EpisodePage> {
-  const params: Record<string, string> = { id: String(feedId), max: String(max) };
-  if (before) params.before = String(before);
-  
-  const data = await apiFetch<any>("/episodes/byfeedid", params);
-  const feed = data.feed || {};
-  const items = data.items || [];
-  const episodes = items.map((e: any) =>
-    normalizeEpisode(e, { title: feed.title, author: feed.author, image: feed.image || feed.artwork })
-  );
-  
-  // If we got exactly max items, there may be more
-  return {
-    episodes,
-    hasMore: items.length >= max,
-  };
+  if (feedId < 0) {
+    const cached = getCachedPrivateFeed(feedId);
+    const episodes = (cached?.episodes || []).filter((episode) => before === undefined || episode.datePublished < before);
+    return { episodes: episodes.slice(0, max), hasMore: episodes.length > max, podcast: cached?.podcast };
+  }
+  let result = episodeCache.get(feedId);
+  if (!result || Date.now() - result.fetchedAt > CACHE_TTL) {
+    let pending = pendingFeeds.get(feedId);
+    if (!pending) {
+      pending = loadPublicFeed(feedId).finally(() => { pendingFeeds.delete(feedId); });
+      pendingFeeds.set(feedId, pending);
+    }
+    const loaded = await pending;
+    result = { ...loaded, fetchedAt: Date.now() };
+  }
+  const episodes = result.episodes.filter((episode) => before === undefined || episode.datePublished < before);
+  return { episodes: episodes.slice(0, max), hasMore: episodes.length > max, podcast: result.podcast };
 }
 
 export async function searchPodcastsByCategory(category: string, max = 20): Promise<Podcast[]> {

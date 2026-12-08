@@ -91,7 +91,7 @@ export function HomePage({ subscriptions, onPodcastClick, onCategoryClick }: Hom
     { value: "ar", label: "العربية", icon: "ar" },
   ], []);
 
-  const { data: trending, isLoading: trendingLoading } = useQuery({
+  const { data: trending, isLoading: trendingLoading, isError: trendingError } = useQuery({
     queryKey: ["trending", trendingLang],
     queryFn: () => getTrendingPodcasts(20, trendingLang || undefined),
     staleTime: 10 * 60 * 1000,
@@ -407,6 +407,7 @@ export function HomePage({ subscriptions, onPodcastClick, onCategoryClick }: Hom
               singleSelect
             />
           </div>
+          {trendingError && <p role="alert" className="text-sm text-destructive">{t("catalogue.unavailable")}</p>}
           {trendingLoading ? (
             <TrendingRowSkeleton />
           ) : trending && trending.length > 0 ? (

@@ -3,6 +3,7 @@ import { useSubscriptions, useRecentEpisodes } from "@/hooks/useFavorites";
 import { Podcast } from "@/types/podcast";
 import { Episode } from "@/types/podcast";
 import { syncFavoritesToNative } from "@/plugins/PodcastAutoPlugin";
+import { registerPodcast } from "@/services/PodcastService";
 
 interface FavoritesContextType {
   subscriptions: Podcast[];
@@ -20,6 +21,10 @@ const FavoritesContext = createContext<FavoritesContextType | null>(null);
 export function FavoritesProvider({ children }: { children: ReactNode }) {
   const { subscriptions, toggleSubscription, isSubscribed, markAsSeen, hasNewEpisodes, importSubscriptions } = useSubscriptions();
   const { recent, addRecent } = useRecentEpisodes();
+
+  useEffect(() => {
+    subscriptions.forEach(registerPodcast);
+  }, [subscriptions]);
 
   // Sync subscriptions to native SharedPreferences for Android Auto
   useEffect(() => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { ChevronDown as ChevronDownDesc } from "lucide-react";
 import { Podcast, Episode } from "@/types/podcast";
-import { getEpisodesByFeedId } from "@/services/PodcastService";
+import { getEpisodesByFeedId, registerPodcast, PodcastSourceError } from "@/services/PodcastService";
 import { fetchPrivateFeed, getCachedPrivateEpisodes, isPrivateFeedId } from "@/services/PrivateFeedService";
 import { Capacitor } from "@capacitor/core";
 import { EpisodeRowSkeleton } from "@/components/SkeletonLoaders";
@@ -51,6 +51,9 @@ export function PodcastDetailPage({ podcast, onBack }: PodcastDetailPageProps) {
   const subscribed = isSubscribed(podcast.id);
   const [sortNewestFirst, setSortNewestFirst] = useState(true);
 
+  const [feedError, setFeedError] = useState<PodcastSourceError | null>(null);
+  const [feedMetadata, setFeedMetadata] = useState<Podcast | null>(null);
+  const displayedPodcast = feedMetadata?.id === podcast.id ? feedMetadata : podcast;
   const [episodes, setEpisodes] = useState<Episode[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasMore, setHasMore] = useState(false);
@@ -106,23 +109,29 @@ export function PodcastDetailPage({ podcast, onBack }: PodcastDetailPageProps) {
     setIsLoading(true);
     setEpisodes([]);
     setHasMore(false);
+    setFeedError(null);
+    setFeedMetadata(null);
 
     if (isPrivate) {
       loadPrivateFeed(false);
       return;
     }
 
+    registerPodcast(podcast);
     getEpisodesByFeedId(podcast.id, 1000)
       .then((page) => {
         if (cancelled) return;
         setEpisodes(page.episodes);
+        setFeedMetadata(page.podcast || null);
         setCurrentFeedEpisodes(page.episodes);
         setHasMore(page.hasMore);
         // Pre-cache episode artworks
         const urls = page.episodes.map(e => e.image || e.feedImage).filter(Boolean);
         if (urls.length) preCacheImages(urls.slice(0, 20), 1);
       })
-      .catch(() => {})
+      .catch((error: unknown) => {
+        if (!cancelled) setFeedError(error instanceof PodcastSourceError ? error : new PodcastSourceError("catalogue.rssUnavailable", podcast.title));
+      })
       .finally(() => {
         if (!cancelled) setIsLoading(false);
       });
@@ -212,9 +221,9 @@ export function PodcastDetailPage({ podcast, onBack }: PodcastDetailPageProps) {
                 <Bookmark className={`w-4 h-4 ${subscribed ? "fill-current" : ""}`} />
                 {subscribed ? t("podcast.subscribed") : t("podcast.subscribe")}
               </button>
-              {podcast.link && (
+              {displayedPodcast.link && (
                 <a
-                  href={podcast.link}
+                  href={displayedPodcast.link}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3 py-2 rounded-full text-sm font-semibold flex items-center gap-1.5 bg-accent text-foreground hover:bg-primary/20 transition-all"
@@ -241,8 +250,8 @@ export function PodcastDetailPage({ podcast, onBack }: PodcastDetailPageProps) {
         </div>
 
         {/* Description */}
-        {podcast.description && (
-          <PodcastDescription description={podcast.description} t={t} />
+        {displayedPodcast.description && (
+          <PodcastDescription description={displayedPodcast.description} t={t} />
         )}
       </div>
 
@@ -291,7 +300,11 @@ export function PodcastDetailPage({ podcast, onBack }: PodcastDetailPageProps) {
           </button>
         )}
 
-        {!isLoading && sortedEpisodes.length === 0 && (
+        {feedError && (
+          <p role="alert" className="text-sm text-destructive text-center py-8 break-words">{t(feedError.translationKey)} ({feedError.source})</p>
+        )}
+
+        {!isLoading && !feedError && sortedEpisodes.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-8">{t("podcast.noEpisodes")}</p>
         )}
       </div>

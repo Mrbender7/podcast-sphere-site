@@ -279,9 +279,6 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
               </a>
             </div>
             <LanguageDropdown />
-            <p className="px-4 text-[10px] text-muted-foreground leading-relaxed">
-              {t("footer.poweredBy")}
-            </p>
           </div>
         </aside>
       )}
