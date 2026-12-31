@@ -5,8 +5,8 @@ import { useTranslation } from "@/contexts/LanguageContext";
 import { LANGUAGE_OPTIONS } from "@/i18n/translations";
 import { FlagIcon } from "@/components/FlagIcon";
 import type { TabId } from "@/components/BottomNav";
-import podcastSphereLogo from "@/assets/podcast-sphere-logo-new.png";
-import radiosphereIcon from "@/assets/radiosphere-icon.png";
+import podcastSphereLogo from "@/assets/podcast-sphere-transparent.png.asset.json";
+import radiosphereIcon from "@/assets/radio-sphere-transparent.png.asset.json";
 import {
   Popover,
   PopoverContent,
@@ -78,9 +78,9 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
           {toggleButton}
 
           <img
-            src={podcastSphereLogo}
+            src={podcastSphereLogo.url}
             alt="Podcast Sphere"
-            className="w-10 h-10 rounded-xl mix-blend-screen mb-5 mt-2"
+            className="w-10 h-10 object-contain mb-5 mt-2"
           />
 
           <nav className="space-y-1 w-full px-2">
@@ -122,13 +122,13 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
             href="https://radiosphere.be"
             target="_blank"
             rel="noopener noreferrer"
-            className="group relative w-11 h-11 rounded-xl overflow-hidden border border-sidebar-border/50 hover:border-primary/40 hover:scale-105 transition-all shadow-sm hover:shadow-[0_0_12px_-2px_hsl(var(--primary)/0.3)] mb-3"
+            className="group relative w-11 h-11 hover:scale-105 transition-all hover:drop-shadow-[0_0_6px_hsl(var(--primary)/0.3)] mb-3"
             title="RadioSphere.be"
           >
             <img
-              src={radiosphereIcon}
+              src={radiosphereIcon.url}
               alt="RadioSphere.be"
-              className="w-full h-full object-cover"
+              className="w-full h-full object-contain"
             />
           </a>
 
@@ -175,9 +175,9 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
           {/* Logo */}
           <div className="flex items-center gap-3 px-6 pt-8 pb-6">
             <img
-              src={podcastSphereLogo}
+              src={podcastSphereLogo.url}
               alt="Podcast Sphere"
-              className="w-11 h-11 rounded-xl mix-blend-screen"
+              className="w-11 h-11 object-contain shrink-0"
             />
             <h1 className="text-xl font-heading font-bold bg-gradient-to-r from-[hsl(var(--primary))] to-[hsl(280,80%,60%)] bg-clip-text text-transparent">
               Podcast Sphere
@@ -240,9 +240,9 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent border border-sidebar-border/50 transition-colors group"
             >
               <img
-                src={radiosphereIcon}
+                src={radiosphereIcon.url}
                 alt="RadioSphere.be"
-                className="w-11 h-11 rounded-lg flex-shrink-0"
+                className="w-11 h-11 object-contain flex-shrink-0"
               />
               <div className="min-w-0">
                 <div className="flex items-center gap-1">
