@@ -5,8 +5,8 @@ import { useTranslation } from "@/contexts/LanguageContext";
 import { LANGUAGE_OPTIONS } from "@/i18n/translations";
 import { FlagIcon } from "@/components/FlagIcon";
 import type { TabId } from "@/components/BottomNav";
-import podcastSphereLogo from "@/assets/podcast-sphere-transparent.png.asset.json";
-import radiosphereIcon from "@/assets/radio-sphere-transparent.png.asset.json";
+import podcastSphereLogo from "@/assets/podcast-sphere-transparent.png";
+import radiosphereIcon from "@/assets/radio-sphere-transparent.png";
 import {
   Popover,
   PopoverContent,
@@ -78,7 +78,7 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
           {toggleButton}
 
           <img
-            src={podcastSphereLogo.url}
+            src={podcastSphereLogo}
             alt="Podcast Sphere"
             className="w-10 h-10 object-contain mb-5 mt-2"
           />
@@ -126,7 +126,7 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
             title="RadioSphere.be"
           >
             <img
-              src={radiosphereIcon.url}
+              src={radiosphereIcon}
               alt="RadioSphere.be"
               className="w-full h-full object-contain"
             />
@@ -175,7 +175,7 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
           {/* Logo */}
           <div className="flex items-center gap-3 px-6 pt-8 pb-6">
             <img
-              src={podcastSphereLogo.url}
+              src={podcastSphereLogo}
               alt="Podcast Sphere"
               className="w-11 h-11 object-contain shrink-0"
             />
@@ -240,7 +240,7 @@ export function DesktopSidebar({ activeTab, onTabChange }: DesktopSidebarProps) 
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-sidebar-accent/60 hover:bg-sidebar-accent border border-sidebar-border/50 transition-colors group"
             >
               <img
-                src={radiosphereIcon.url}
+                src={radiosphereIcon}
                 alt="RadioSphere.be"
                 className="w-11 h-11 object-contain flex-shrink-0"
               />
