@@ -1,14 +1,30 @@
 {
+  "id": "/",
   "name": "Podcast Sphere",
   "short_name": "Podcast Sphere",
+  "description": "Discover and listen to podcasts from around the world. No account needed.",
+  "lang": "en",
+  "dir": "ltr",
+  "categories": ["entertainment", "music"],
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#111111",
+  "background_color": "#111111",
   "icons": [
     { "src": "/android-chrome-192x192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "/android-chrome-512x512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/podcast-sphere-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
     { "src": "/podcast-sphere-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
-  "theme_color": "#111111",
-  "background_color": "#111111",
-  "display": "standalone",
-  "start_url": "/"
+  "screenshots": [
+    { "src": "/screenshots/wide-1-home.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Home: trending podcasts and categories" },
+    { "src": "/screenshots/wide-2-search.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Search the podcast catalogue" },
+    { "src": "/screenshots/wide-3-podcast.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Podcast page with its episodes" },
+    { "src": "/screenshots/wide-4-player.png", "sizes": "1920x1080", "type": "image/png", "form_factor": "wide", "label": "Full-screen player" },
+    { "src": "/screenshots/narrow-1-home.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Home: trending podcasts and categories" },
+    { "src": "/screenshots/narrow-2-podcast.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Podcast page with its episodes" },
+    { "src": "/screenshots/narrow-3-player.png", "sizes": "1080x1920", "type": "image/png", "form_factor": "narrow", "label": "Full-screen player" }
+  ]
 }
