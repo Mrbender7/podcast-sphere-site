@@ -27,8 +27,16 @@ La lecture audio, les abonnements, les textes et l'apparence ne changent pas.
 - Après la mise en ligne sur GitHub Pages, tu relances l'analyse PWABuilder. Le score réel ne peut être confirmé qu'à ce moment-là.
 
 ## Ce qui te reste à faire
-1. Dans Microsoft Partner Center : créer ton compte développeur et réserver le nom « Podcast Sphere ».
-2. Dans PWABuilder : « Package For Stores », choisir **Windows** et recopier les trois valeurs d'identité données par Partner Center. Pas besoin du paquet Android : ton application est déjà sur Google Play.
+1. Ton compte et le nom « Podcast Sphere » sont déjà prêts dans Partner Center.
+2. Après la mise en ligne, dans PWABuilder : « Package For Stores », choisir **Windows** et recopier ces valeurs (tirées de ta fiche « Identité du produit ») :
+
+   | Champ PWABuilder | Valeur |
+   | --- | --- |
+   | Package ID | `FHMStudio.PodcastSphere` |
+   | Publisher ID | `CN=A0F41526-E5B9-4C78-8C9F-990D4311CCDA` |
+   | Publisher display name | `FHM Studio` |
+
+   Pas besoin du paquet Android : ton application est déjà sur Google Play.
 3. Remplir la fiche : [au minimum une description et une capture](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/pwa/add-and-edit-store-listing-info), dans au moins une langue.
 4. Choisir la catégorie, le prix, les pays et répondre au questionnaire d'âge.
 5. Indiquer la [politique de confidentialité](https://radiosphere.be/privacy-policy-podcastsphere.html). Elle est bien en ligne, mais sa présentation parle de l'application **mobile**. Je te conseille d'y mentionner aussi le site web et la version Windows (à faire dans le projet RadioSphere.be).
